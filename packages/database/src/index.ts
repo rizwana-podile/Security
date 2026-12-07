@@ -323,6 +323,7 @@ export class CollectionStore<T extends { id: string; [key: string]: any }> {
     const updated = {
       ...existing,
       ...updates,
+      id: existing.id,
       updatedAt: new Date().toISOString()
     } as unknown as T;
     this.items.set(id, updated);
@@ -400,7 +401,9 @@ export class InMemoryDatabase {
           state[k] = (this[k] as CollectionStore<any>).all();
         }
       }
-      fs.writeFileSync(filePath, JSON.stringify(state), 'utf-8');
+      const tmpPath = `${filePath}.tmp`;
+      fs.writeFileSync(tmpPath, JSON.stringify(state), 'utf-8');
+      fs.renameSync(tmpPath, filePath);
     } catch (err) {
       logger.warn('Could not save embedded database to disk (continuing in-memory): ' + err);
     }

@@ -194,8 +194,10 @@ export function generateAlertNumber(seq: number): string {
 }
 
 export function generateAssetTag(type: string, seq: number): string {
-  const prefix = type.substring(0, 3).toUpperCase();
-  return `AST-${prefix}-${seq.toString().padStart(4, '0')}`;
+  const cleaned = (type || '').replace(/[^a-zA-Z0-9]/g, '').substring(0, 3).toUpperCase();
+  const prefix = cleaned || 'GEN';
+  const safeSeq = Number.isFinite(seq) && seq >= 0 ? Math.floor(seq) : 0;
+  return `AST-${prefix}-${safeSeq.toString().padStart(4, '0')}`;
 }
 
 export function hashStringSHA256(content: string): string {
@@ -246,12 +248,13 @@ export function paginateArray<T>(
   page: number = 1,
   limit: number = 20
 ): IPaginatedResult<T> {
-  const safePage = Math.max(1, page);
-  const safeLimit = Math.max(1, limit);
-  const totalItems = items.length;
+  const list = Array.isArray(items) ? items : [];
+  const safePage = Number.isFinite(page) && page >= 1 ? Math.floor(page) : 1;
+  const safeLimit = Number.isFinite(limit) && limit >= 1 ? Math.floor(limit) : 20;
+  const totalItems = list.length;
   const totalPages = Math.ceil(totalItems / safeLimit) || 1;
   const startIndex = (safePage - 1) * safeLimit;
-  const paginatedItems = items.slice(startIndex, startIndex + safeLimit);
+  const paginatedItems = list.slice(startIndex, startIndex + safeLimit);
 
   return {
     items: paginatedItems,
