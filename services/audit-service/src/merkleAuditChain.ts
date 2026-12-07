@@ -20,6 +20,21 @@ export class MerkleAuditEngine {
     return crypto.createHash('sha256').update(data).digest('hex');
   }
 
+  private canonicalJson(value: any): string {
+    if (value === null || value === undefined) return '{}';
+    if (Array.isArray(value)) {
+      return `[${value.map(v => this.canonicalJson(v)).join(',')}]`;
+    }
+    if (typeof value === 'object') {
+      const sortedKeys = Object.keys(value).sort();
+      const entries = sortedKeys
+        .filter(k => value[k] !== undefined)
+        .map(k => `${JSON.stringify(k)}:${this.canonicalJson(value[k])}`);
+      return `{${entries.join(',')}}`;
+    }
+    return JSON.stringify(value);
+  }
+
   public hashRecord(record: AuditRecord): string {
     const payload = [
       record.id,
@@ -27,7 +42,7 @@ export class MerkleAuditEngine {
       record.actor,
       record.action,
       record.target,
-      JSON.stringify(record.metadata),
+      this.canonicalJson(record.metadata),
       record.previousHash || 'GENESIS'
     ].join('|');
     return this.sha256(payload);
@@ -83,6 +98,10 @@ export class MerkleAuditEngine {
   }
 
   public verifyProof(leafHash: string, proof: string[], rootHash: string, leafIndex: number): boolean {
+    if (!leafHash || !rootHash || !Number.isInteger(leafIndex) || leafIndex < 0) {
+      return false;
+    }
+
     let currentHash = leafHash;
     let index = leafIndex;
 
