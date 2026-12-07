@@ -34,36 +34,61 @@ export class IocEnrichmentEngine {
     return Number(entropy.toFixed(3));
   }
 
+  private isValidIpv4(value: string): boolean {
+    const parts = value.split('.');
+    if (parts.length !== 4) return false;
+    return parts.every(part => /^(?:0|[1-9]\d{0,2})$/.test(part) && Number(part) <= 255);
+  }
+
+  private isInternalIpv4(ip: string): boolean {
+    const [a, b] = ip.split('.').map(Number);
+    return (
+      a === 10 ||
+      a === 127 ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 169 && b === 254)
+    );
+  }
+
+  private extractDomainLabel(hostOrDomain: string): string {
+    const parts = hostOrDomain.toLowerCase().split('.').filter(Boolean);
+    return parts.length > 1 ? parts[parts.length - 2] : (parts[0] || hostOrDomain);
+  }
+
   public classifyIocType(ioc: string): 'IP' | 'DOMAIN' | 'URL' | 'HASH_SHA256' | 'HASH_MD5' {
-    const trimmed = ioc.trim();
+    const trimmed = (ioc || '').trim();
     if (/^[a-fA-F0-9]{64}$/.test(trimmed)) return 'HASH_SHA256';
     if (/^[a-fA-F0-9]{32}$/.test(trimmed)) return 'HASH_MD5';
     if (/^https?:\/\//i.test(trimmed)) return 'URL';
-    if (/^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$/.test(trimmed)) return 'IP';
+    if (this.isValidIpv4(trimmed)) return 'IP';
     return 'DOMAIN';
   }
 
   public enrich(ioc: string): IocEnrichmentData {
-    const type = this.classifyIocType(ioc);
+    const trimmed = (ioc || '').trim();
+    const type = this.classifyIocType(trimmed);
     let entropy = 0;
     let isDga = false;
     let score = 20;
 
-    if (type === 'DOMAIN') {
-      const domainParts = ioc.split('.');
-      const mainDomain = domainParts.length > 1 ? domainParts[domainParts.length - 2] : ioc;
+    if (type === 'DOMAIN' || type === 'URL') {
+      let host = trimmed;
+      if (type === 'URL') {
+        try {
+          host = new URL(trimmed).hostname;
+        } catch {
+          host = trimmed;
+        }
+      }
+      const mainDomain = this.extractDomainLabel(host);
       entropy = this.calculateEntropy(mainDomain);
       if (entropy > 3.8 && mainDomain.length > 12) {
         isDga = true;
         score = 85;
       }
     } else if (type === 'IP') {
-      // Sample private IP check
-      if (ioc.startsWith('10.') || ioc.startsWith('192.168.') || ioc.startsWith('172.16.')) {
-        score = 5;
-      } else {
-        score = 65;
-      }
+      score = this.isInternalIpv4(trimmed) ? 5 : 65;
     } else if (type === 'HASH_SHA256' || type === 'HASH_MD5') {
       score = 75;
     }
@@ -73,7 +98,7 @@ export class IocEnrichmentEngine {
     else if (score >= 40) classification = 'Suspicious';
 
     return {
-      value: ioc,
+      value: trimmed,
       type,
       reputationScore: score,
       threatClassification: classification,
