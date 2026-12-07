@@ -24,16 +24,50 @@ export interface LogEntry {
 
 export type LogListener = (entry: LogEntry) => void;
 
-class LoggerService {
+const SENSITIVE_KEY_PATTERN = /^(password|passwordhash|token|accesstoken|refreshtoken|secret|twofactorsecret|authorization|apikey)$/i;
+
+export function resolveLogLevel(rawLevel?: string): LogLevel {
+  const normalized = (rawLevel || '').trim().toLowerCase();
+  if (normalized === 'debug' || normalized === 'info' || normalized === 'warn' || normalized === 'error' || normalized === 'audit') {
+    return normalized;
+  }
+  return 'info';
+}
+
+export function redactMetadata(value: any, seen = new WeakSet<object>()): any {
+  if (value === null || value === undefined || typeof value !== 'object') {
+    return value;
+  }
+  if (seen.has(value)) return '[Circular]';
+  seen.add(value);
+
+  if (Array.isArray(value)) {
+    return value.map(item => redactMetadata(item, seen));
+  }
+
+  const output: Record<string, any> = {};
+  for (const [key, val] of Object.entries(value)) {
+    if (SENSITIVE_KEY_PATTERN.test(key)) {
+      output[key] = '[REDACTED]';
+    } else {
+      output[key] = redactMetadata(val, seen);
+    }
+  }
+  return output;
+}
+
+export class LoggerService {
   private listeners: Set<LogListener> = new Set();
   private recentLogs: LogEntry[] = [];
   private maxRecentLogs = 2000;
-  private currentLogLevel: LogLevel = (() => {
+  private currentLogLevel: LogLevel;
+
+  constructor(initialLevel?: string) {
     const env = typeof globalThis !== 'undefined' && 'process' in globalThis
       ? (globalThis as any).process?.env ?? {}
       : {};
-    return (env.LOG_LEVEL as LogLevel) || 'info';
-  })();
+    this.currentLogLevel = resolveLogLevel(initialLevel ?? env.LOG_LEVEL);
+  }
 
   private levelWeights: Record<LogLevel, number> = {
     debug: 10,
@@ -49,7 +83,9 @@ class LoggerService {
   }
 
   public getRecentLogs(limit: number = 100): LogEntry[] {
-    return this.recentLogs.slice(-Math.min(limit, this.recentLogs.length));
+    if (!Number.isFinite(limit) || limit <= 0) return [];
+    const safeLimit = Math.floor(limit);
+    return this.recentLogs.slice(-Math.min(safeLimit, this.recentLogs.length));
   }
 
   private shouldLog(level: LogLevel): boolean {
@@ -59,7 +95,11 @@ class LoggerService {
   private emit(entry: LogEntry): void {
     if (!this.shouldLog(entry.level)) return;
 
-    this.recentLogs.push(entry);
+    const safeEntry: LogEntry = entry.metadata
+      ? { ...entry, metadata: redactMetadata(entry.metadata) }
+      : entry;
+
+    this.recentLogs.push(safeEntry);
     if (this.recentLogs.length > this.maxRecentLogs) {
       this.recentLogs.shift();
     }
@@ -67,22 +107,22 @@ class LoggerService {
     // Broadcast to live listeners (e.g. WebSocket SOC stream)
     this.listeners.forEach(fn => {
       try {
-        fn(entry);
+        fn(safeEntry);
       } catch (err) {
         console.error('Failed to notify log listener:', err);
       }
     });
 
     // Console output with appropriate color/formatting
-    const prefix = `[${entry.timestamp}] [${entry.level.toUpperCase()}] [${entry.module}]`;
-    if (entry.level === 'error') {
-      console.error(prefix, entry.message, entry.error || entry.metadata || '');
-    } else if (entry.level === 'warn') {
-      console.warn(prefix, entry.message, entry.metadata || '');
-    } else if (entry.level === 'audit') {
-      console.log(`\x1b[36m${prefix}\x1b[0m`, entry.message, entry.metadata || '');
+    const prefix = `[${safeEntry.timestamp}] [${safeEntry.level.toUpperCase()}] [${safeEntry.module}]`;
+    if (safeEntry.level === 'error') {
+      console.error(prefix, safeEntry.message, safeEntry.error || safeEntry.metadata || '');
+    } else if (safeEntry.level === 'warn') {
+      console.warn(prefix, safeEntry.message, safeEntry.metadata || '');
+    } else if (safeEntry.level === 'audit') {
+      console.log(`\x1b[36m${prefix}\x1b[0m`, safeEntry.message, safeEntry.metadata || '');
     } else {
-      console.log(prefix, entry.message, entry.metadata || '');
+      console.log(prefix, safeEntry.message, safeEntry.metadata || '');
     }
   }
 
