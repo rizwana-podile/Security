@@ -28,6 +28,18 @@ export interface SocMetricsSummary {
 }
 
 export class SocPerformanceCalculator {
+  private toTimestampMs(value: Date | string): number | null {
+    const ms = value instanceof Date ? value.getTime() : new Date(value).getTime();
+    return Number.isFinite(ms) ? ms : null;
+  }
+
+  private safeDeltaMs(end: Date | string, start: Date | string): number {
+    const endMs = this.toTimestampMs(end);
+    const startMs = this.toTimestampMs(start);
+    if (endMs === null || startMs === null) return 0;
+    return Math.max(0, endMs - startMs);
+  }
+
   public calculateMetrics(events: IncidentTimelineEvent[]): SocMetricsSummary {
     if (!events || events.length === 0) {
       return {
@@ -52,10 +64,10 @@ export class SocPerformanceCalculator {
     const analystCounts: Record<string, number> = {};
 
     for (const ev of events) {
-      const mttd = Math.max(0, ev.detectedAt.getTime() - ev.occurredAt.getTime());
-      const mtta = Math.max(0, ev.acknowledgedAt.getTime() - ev.detectedAt.getTime());
-      const mttc = Math.max(0, ev.containedAt.getTime() - ev.detectedAt.getTime());
-      const mttr = Math.max(0, ev.resolvedAt.getTime() - ev.detectedAt.getTime());
+      const mttd = this.safeDeltaMs(ev.detectedAt, ev.occurredAt);
+      const mtta = this.safeDeltaMs(ev.acknowledgedAt, ev.detectedAt);
+      const mttc = this.safeDeltaMs(ev.containedAt, ev.detectedAt);
+      const mttr = this.safeDeltaMs(ev.resolvedAt, ev.detectedAt);
 
       totalMttdMs += mttd;
       totalMttaMs += mtta;
@@ -92,6 +104,7 @@ export class SocPerformanceCalculator {
   }
 
   public getSlaStatus(mttcHours: number, severity: string): 'Compliant' | 'At Risk' | 'Breached' {
+    const safeHours = Number.isFinite(mttcHours) && mttcHours >= 0 ? mttcHours : 0;
     const limits: Record<string, number> = {
       Critical: 2,
       High: 4,
@@ -99,8 +112,8 @@ export class SocPerformanceCalculator {
       Low: 24
     };
     const target = limits[severity] || 12;
-    if (mttcHours <= target * 0.75) return 'Compliant';
-    if (mttcHours <= target) return 'At Risk';
+    if (safeHours <= target * 0.75) return 'Compliant';
+    if (safeHours <= target) return 'At Risk';
     return 'Breached';
   }
 }

@@ -27,11 +27,11 @@ export class FairRiskModel {
    * Sample from a Beta-PERT distribution given min, mode, and max
    */
   public samplePert(min: number, mode: number, max: number): number {
+    if (!Number.isFinite(min) || !Number.isFinite(max)) return 0;
     if (min >= max) return min;
-    const mu = (min + 4 * mode + max) / 6;
+    const safeMode = Number.isFinite(mode) ? Math.min(max, Math.max(min, mode)) : (min + max) / 2;
+    const mu = (min + 4 * safeMode + max) / 6;
     const sigma = (max - min) / 6;
-    const alpha = sigma > 0 ? ((mu - min) / (max - min)) * (((mu - min) * (max - mu) / (sigma * sigma)) - 1) : 1;
-    const beta = sigma > 0 ? alpha * (max - mu) / (mu - min) : 1;
 
     // Approximate beta random variable using Box-Muller transformation
     const u1 = Math.max(0.0001, Math.random());
@@ -45,9 +45,11 @@ export class FairRiskModel {
    * Execute Monte Carlo trials
    */
   public runSimulation(params: FairRiskParameters, trials: number = 10000): FairSimulationResult {
+    const safeTrials = Number.isFinite(trials) && trials >= 1 ? Math.floor(trials) : 1;
+    const secProb = Math.min(1, Math.max(0, params.secondaryLossProbability || 0));
     const annualLosses: number[] = [];
 
-    for (let i = 0; i < trials; i++) {
+    for (let i = 0; i < safeTrials; i++) {
       const tef = this.samplePert(params.threatEventFrequency.min, params.threatEventFrequency.mostLikely, params.threatEventFrequency.max);
       const vuln = this.samplePert(params.vulnerability.min, params.vulnerability.mostLikely, params.vulnerability.max);
       const lef = tef * vuln;
@@ -57,7 +59,7 @@ export class FairRiskModel {
       
       // Secondary loss
       let sLoss = 0;
-      if (Math.random() < params.secondaryLossProbability) {
+      if (Math.random() < secProb) {
         sLoss = this.samplePert(params.secondaryLoss.min, params.secondaryLoss.mostLikely, params.secondaryLoss.max);
       }
 
@@ -86,7 +88,7 @@ export class FairRiskModel {
       loss50thPercentile: Math.round(getPercentile(50)),
       loss90thPercentile: Math.round(getPercentile(90)),
       loss99thPercentile: Math.round(getPercentile(99)),
-      iterationsCount: trials
+      iterationsCount: safeTrials
     };
   }
 
