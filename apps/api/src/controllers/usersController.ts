@@ -4,6 +4,7 @@
  */
 
 import { Response } from 'express';
+import { z } from 'zod';
 import { db } from '@secureguard/database';
 import { queryParamsSchema } from '@secureguard/validation';
 import { hashPassword } from '@secureguard/security';
@@ -11,6 +12,33 @@ import { AuditService } from '@secureguard/audit-service';
 import { AuditAction, IUser, UserRole, UserStatus } from '@secureguard/types';
 import { generateUUID, paginateArray } from '@secureguard/utilities';
 import { AuthenticatedRequest } from '../middleware/auth';
+
+const createUserPayloadSchema = z.object({
+  email: z.string().email('Valid email is required'),
+  password: z.string().min(8, 'Password must be at least 8 characters'),
+  firstName: z.string().min(1, 'First name is required'),
+  lastName: z.string().min(1, 'Last name is required'),
+  role: z.nativeEnum(UserRole).optional(),
+  department: z.string().min(1).optional(),
+  title: z.string().min(1).optional(),
+  phone: z.string().optional()
+});
+
+const updateUserPayloadSchema = z.object({
+  firstName: z.string().min(1).optional(),
+  lastName: z.string().min(1).optional(),
+  role: z.nativeEnum(UserRole).optional(),
+  department: z.string().min(1).optional(),
+  title: z.string().min(1).optional(),
+  phone: z.string().optional(),
+  status: z.nativeEnum(UserStatus).optional(),
+  password: z.string().min(8, 'Password must be at least 8 characters').optional()
+});
+
+function sanitizeUser<T extends Record<string, any>>(user: T): Omit<T, 'passwordHash' | 'twoFactorSecret'> {
+  const { passwordHash, twoFactorSecret, ...safe } = user;
+  return safe;
+}
 
 export class UsersController {
   public static async getUsers(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -63,26 +91,27 @@ export class UsersController {
   }
 
   public static async createUser(req: AuthenticatedRequest, res: Response): Promise<void> {
-    const { email, password, firstName, lastName, role, department, title, phone } = req.body;
+    const parsed = createUserPayloadSchema.parse(req.body);
+    const normalizedEmail = parsed.email.toLowerCase();
 
-    const existing = db.users.findOne({ email: email.toLowerCase() });
+    const existing = db.users.findOne({ email: normalizedEmail });
     if (existing) {
       res.status(409).json({ success: false, error: 'User with this email already exists' });
       return;
     }
 
-    const hashedPassword = await hashPassword(password || 'Password@123');
+    const hashedPassword = await hashPassword(parsed.password);
 
     const newUser: IUser = {
       id: generateUUID(),
-      email: email.toLowerCase(),
+      email: normalizedEmail,
       passwordHash: hashedPassword,
-      firstName,
-      lastName,
-      role: role || UserRole.VIEWER,
-      department: department || 'General Operations',
-      title: title || 'Security Specialist',
-      phone: phone || '',
+      firstName: parsed.firstName,
+      lastName: parsed.lastName,
+      role: parsed.role || UserRole.VIEWER,
+      department: parsed.department || 'General Operations',
+      title: parsed.title || 'Security Specialist',
+      phone: parsed.phone || '',
       status: UserStatus.ACTIVE,
       twoFactorEnabled: false,
       failedLoginAttempts: 0,
@@ -104,8 +133,7 @@ export class UsersController {
       description: `Created user account [${newUser.email}] with role [${newUser.role}]`
     });
 
-    const { passwordHash, ...safe } = newUser;
-    res.status(201).json({ success: true, data: safe, message: 'User created successfully' });
+    res.status(201).json({ success: true, data: sanitizeUser(newUser), message: 'User created successfully' });
   }
 
   public static async updateUser(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -115,7 +143,9 @@ export class UsersController {
       return;
     }
 
-    const { password, email, ...updates } = req.body;
+    const parsed = updateUserPayloadSchema.parse(req.body);
+    const { password, ...safeFields } = parsed;
+    const updates: Record<string, any> = { ...safeFields };
     if (password) {
       updates.passwordHash = await hashPassword(password);
       updates.passwordChangedAt = new Date().toISOString();
@@ -133,8 +163,7 @@ export class UsersController {
       description: `Updated profile details for [${existing.email}]`
     });
 
-    const { passwordHash, ...safe } = updated!;
-    res.status(200).json({ success: true, data: safe, message: 'User updated successfully' });
+    res.status(200).json({ success: true, data: sanitizeUser(updated!), message: 'User updated successfully' });
   }
 
   public static async deleteUser(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -176,6 +205,13 @@ export class UsersController {
       failedLoginAttempts: 0
     });
 
+    if (newStatus === UserStatus.LOCKED) {
+      const activeSessions = db.sessions.find({ userId: existing.id, isValid: true });
+      for (const session of activeSessions) {
+        db.sessions.findByIdAndUpdate(session.id, { isValid: false });
+      }
+    }
+
     await AuditService.log({
       userId: req.user!.userId,
       userName: req.user!.email,
@@ -186,8 +222,7 @@ export class UsersController {
       description: `${isCurrentlyLocked ? 'Unlocked' : 'Locked'} account [${existing.email}]`
     });
 
-    const { passwordHash, ...safe } = updated!;
-    res.status(200).json({ success: true, data: safe, message: `Account ${newStatus.toLowerCase()}` });
+    res.status(200).json({ success: true, data: sanitizeUser(updated!), message: `Account ${newStatus.toLowerCase()}` });
   }
 }
 
