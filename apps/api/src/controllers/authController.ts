@@ -196,6 +196,25 @@ export class AuthController {
 
     const sessionId = generateUUID();
     const tokenPair = generateTokenPair(newUser, sessionId);
+    const ip = req.ip || '127.0.0.1';
+    const userAgent = req.headers['user-agent'] || 'Unknown Client';
+
+    db.sessions.create({
+      id: sessionId,
+      userId: newUser.id,
+      userEmail: newUser.email,
+      userName: `${newUser.firstName} ${newUser.lastName}`,
+      userRole: newUser.role,
+      token: tokenPair.accessToken,
+      refreshToken: tokenPair.refreshToken,
+      ipAddress: ip,
+      userAgent,
+      deviceType: 'Desktop',
+      isValid: true,
+      expiresAt: new Date(Date.now() + 7 * 86400 * 1000).toISOString(),
+      createdAt: new Date().toISOString(),
+      lastActiveAt: new Date().toISOString()
+    });
 
     await AuditService.log({
       userId: newUser.id,
@@ -206,7 +225,7 @@ export class AuthController {
       description: `New user self-registered account with role [${newUser.role}]`
     });
 
-    const { passwordHash, ...userSafe } = newUser;
+    const { passwordHash, twoFactorSecret, ...userSafe } = newUser;
 
     res.status(201).json({
       success: true,
@@ -220,8 +239,8 @@ export class AuthController {
   }
 
   public static async refreshToken(req: Request, res: Response): Promise<void> {
-    const { refreshToken } = req.body;
-    if (!refreshToken) {
+    const refreshToken = req.body?.refreshToken;
+    if (typeof refreshToken !== 'string' || !refreshToken.trim()) {
       res.status(400).json({
         success: false,
         error: 'Refresh token is required',
@@ -325,6 +344,12 @@ export class AuthController {
       passwordHash: newHash,
       passwordChangedAt: new Date().toISOString()
     });
+
+    // Revoke all active sessions so existing tokens cannot survive password rotation
+    const activeSessions = db.sessions.find({ userId: user.id, isValid: true });
+    for (const session of activeSessions) {
+      db.sessions.findByIdAndUpdate(session.id, { isValid: false });
+    }
 
     await AuditService.log({
       userId: user.id,
