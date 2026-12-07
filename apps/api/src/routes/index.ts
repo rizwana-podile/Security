@@ -180,9 +180,9 @@ const reportsRouter = Router();
 reportsRouter.use(authenticate);
 reportsRouter.get('/', requirePermission(PERMISSIONS.REPORTS_VIEW), ReportsController.getReports);
 reportsRouter.get('/:id', requirePermission(PERMISSIONS.REPORTS_VIEW), ReportsController.getReportById);
-reportsRouter.get('/:id/download', ReportsController.downloadReport);
+reportsRouter.get('/:id/download', requirePermission(PERMISSIONS.REPORTS_EXPORT), ReportsController.downloadReport);
 reportsRouter.post('/generate', requirePermission(PERMISSIONS.REPORTS_GENERATE), ReportsController.generateReport);
-reportsRouter.delete('/:id', requirePermission(PERMISSIONS.REPORTS_VIEW), ReportsController.deleteReport);
+reportsRouter.delete('/:id', requirePermission(PERMISSIONS.REPORTS_GENERATE), ReportsController.deleteReport);
 apiRouter.use('/reports', reportsRouter);
 
 // ============================================================================
