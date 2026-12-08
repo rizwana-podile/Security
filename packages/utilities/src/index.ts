@@ -51,13 +51,21 @@ export function calculateCVSSv31(input: CVSSv31Input): ICVSSv3Score {
     : CVSS_V31_CONSTANTS.PRIVILEGES_REQUIRED_CHANGED[privilegesRequired];
   const ui = CVSS_V31_CONSTANTS.USER_INTERACTION[userInteraction];
 
-  const exploitability = CVSS_V31_CONSTANTS.EXPLOITABILITY_COEFF * av * ac * pr * ui;
-
-  // 2. Impact Sub Score (ISS)
   const c = CVSS_V31_CONSTANTS.IMPACT_METRICS[confidentialityImpact];
   const i = CVSS_V31_CONSTANTS.IMPACT_METRICS[integrityImpact];
   const a = CVSS_V31_CONSTANTS.IMPACT_METRICS[availabilityImpact];
 
+  if (
+    av === undefined || ac === undefined || pr === undefined || ui === undefined ||
+    c === undefined || i === undefined || a === undefined ||
+    (scope !== 'UNCHANGED' && scope !== 'CHANGED')
+  ) {
+    throw new Error('Invalid CVSS v3.1 metric value provided');
+  }
+
+  const exploitability = CVSS_V31_CONSTANTS.EXPLOITABILITY_COEFF * av * ac * pr * ui;
+
+  // 2. Impact Sub Score (ISS)
   const iss = 1 - ((1 - c) * (1 - i) * (1 - a));
 
   let impact = 0;
@@ -112,6 +120,7 @@ export function calculateCVSSv31(input: CVSSv31Input): ICVSSv3Score {
  * Maps numeric CVSS Base Score to VulnerabilitySeverity Enum
  */
 export function getCVSSSeverity(score: number): VulnerabilitySeverity {
+  if (!Number.isFinite(score) || score < 0) return VulnerabilitySeverity.NONE;
   if (score >= 9.0) return VulnerabilitySeverity.CRITICAL;
   if (score >= 7.0) return VulnerabilitySeverity.HIGH;
   if (score >= 4.0) return VulnerabilitySeverity.MEDIUM;
