@@ -62,16 +62,22 @@ export function generateTokenPair(user: IUser, sessionId: string): TokenPair {
 }
 
 export function verifyAccessToken(token: string): IAuthTokenPayload {
+  if (!token || typeof token !== 'string' || !token.trim()) {
+    throw new Error('Access token must be a non-empty string');
+  }
   try {
-    return jwt.verify(token, SYSTEM_CONFIG.JWT.ACCESS_SECRET) as IAuthTokenPayload;
+    return jwt.verify(token.trim(), SYSTEM_CONFIG.JWT.ACCESS_SECRET) as IAuthTokenPayload;
   } catch (err: any) {
     throw new Error(`Invalid or expired access token: ${err.message}`);
   }
 }
 
 export function verifyRefreshToken(token: string): { userId: string; sessionId: string } {
+  if (!token || typeof token !== 'string' || !token.trim()) {
+    throw new Error('Refresh token must be a non-empty string');
+  }
   try {
-    const decoded = jwt.verify(token, SYSTEM_CONFIG.JWT.REFRESH_SECRET) as any;
+    const decoded = jwt.verify(token.trim(), SYSTEM_CONFIG.JWT.REFRESH_SECRET) as any;
     if (decoded.type !== 'REFRESH') {
       throw new Error('Not a refresh token');
     }
@@ -113,11 +119,14 @@ export interface LockoutStatus {
 }
 
 export function checkAccountLockout(user: IUser): LockoutStatus {
-  if (!user.lockoutUntil) {
+  if (!user || !user.lockoutUntil) {
     return { isLocked: false };
   }
 
   const lockoutExpiry = new Date(user.lockoutUntil).getTime();
+  if (!Number.isFinite(lockoutExpiry)) {
+    return { isLocked: false };
+  }
   const now = Date.now();
 
   if (now < lockoutExpiry) {
@@ -137,7 +146,10 @@ export function calculateFailedLoginResult(currentFailedAttempts: number): {
   lockoutUntil: string | null;
   shouldLock: boolean;
 } {
-  const newFailedAttempts = currentFailedAttempts + 1;
+  const safeCurrent = Number.isFinite(currentFailedAttempts) && currentFailedAttempts > 0
+    ? Math.floor(currentFailedAttempts)
+    : 0;
+  const newFailedAttempts = safeCurrent + 1;
   if (newFailedAttempts >= SYSTEM_CONFIG.SECURITY.MAX_FAILED_LOGINS) {
     const lockoutDate = new Date(Date.now() + SYSTEM_CONFIG.SECURITY.LOCKOUT_DURATION_MINUTES * 60 * 1000);
     return {
