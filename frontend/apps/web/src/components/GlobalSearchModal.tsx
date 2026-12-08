@@ -87,14 +87,24 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, on
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 p-4 bg-slate-900/40 backdrop-blur-xs animate-fadeIn">
-      <div className="w-full max-w-2xl rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Global security search"
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-start justify-center pt-20 p-4 bg-slate-900/40 backdrop-blur-xs animate-fadeIn"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-2xl rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden"
+      >
         {/* Search Input Bar */}
         <div className="flex items-center gap-3 border-b border-slate-200 px-4 py-3.5">
-          <Search className="h-5 w-5 text-slate-400" />
+          <Search className="h-5 w-5 text-slate-400" aria-hidden="true" />
           <input
             ref={inputRef}
             type="text"
+            aria-label="Search incidents, threats, CVEs, assets, alerts"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search across all incidents, threats, CVEs, assets, alerts..."
