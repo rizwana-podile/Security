@@ -81,11 +81,13 @@ export const TopNav: React.FC<TopNavProps> = ({
 
         {/* Notifications Bell */}
         <button
+          type="button"
           onClick={onOpenNotifications}
-          className="relative rounded-xl p-2 text-slate-500 hover:bg-emerald-50 hover:text-emerald-700 transition-colors"
+          aria-label="Open notifications center"
+          className="relative rounded-xl p-2 text-slate-500 hover:bg-emerald-50 hover:text-emerald-700 transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-400"
           title="Notifications Center"
         >
-          <Bell className="h-5 w-5" />
+          <Bell className="h-5 w-5" aria-hidden="true" />
           {unreadNotificationsCount > 0 && (
             <span className="absolute -top-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white shadow-sm">
               {unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}
@@ -100,23 +102,28 @@ export const TopNav: React.FC<TopNavProps> = ({
           <div className="flex items-center gap-3">
             <div className="text-right hidden sm:block">
               <div className="text-sm font-semibold text-slate-900 leading-tight">
-                {user.firstName} {user.lastName}
+                {user.firstName || ''} {user.lastName || ''}
               </div>
               <div className="text-[11px] font-medium text-emerald-600 leading-tight">
                 {user.role}
               </div>
             </div>
 
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-100 via-teal-50 to-emerald-50 border border-emerald-200/80 shadow-2xs ring-2 ring-emerald-100/60 text-xs font-bold text-emerald-700">
-              {user.firstName[0]}{user.lastName[0]}
+            <div
+              aria-hidden="true"
+              className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-100 via-teal-50 to-emerald-50 border border-emerald-200/80 shadow-2xs ring-2 ring-emerald-100/60 text-xs font-bold text-emerald-700"
+            >
+              {`${(user.firstName || '').trim().charAt(0)}${(user.lastName || '').trim().charAt(0)}`.toUpperCase() || 'U'}
             </div>
 
             <button
+              type="button"
               onClick={() => logout()}
-              className="rounded-xl p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors ml-1"
+              aria-label="Sign out"
+              className="rounded-xl p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors ml-1 focus:outline-none focus:ring-2 focus:ring-rose-400"
               title="Sign Out"
             >
-              <LogOut className="h-4 w-4" />
+              <LogOut className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         )}
