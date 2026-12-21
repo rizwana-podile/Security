@@ -45,11 +45,12 @@ export class AlertsController {
       );
     }
 
-    const sortField = params.sortBy || 'timestamp';
+    const ALLOWED_SORT_FIELDS = ['timestamp', 'severity', 'status', 'alertNumber', 'title', 'source', 'createdAt'];
+    const sortField = ALLOWED_SORT_FIELDS.includes(String(params.sortBy || '')) ? String(params.sortBy) : 'timestamp';
     const isAsc = params.sortOrder === 'asc';
     items.sort((a, b) => {
-      const valA = (a as any)[sortField] || '';
-      const valB = (b as any)[sortField] || '';
+      const valA = (a as Record<string, unknown>)[sortField] ?? '';
+      const valB = (b as Record<string, unknown>)[sortField] ?? '';
       if (valA < valB) return isAsc ? -1 : 1;
       if (valA > valB) return isAsc ? 1 : -1;
       return 0;
@@ -153,6 +154,14 @@ export class AlertsController {
       res.status(404).json({ success: false, error: 'Alert not found' });
       return;
     }
+    if (existing.status === AlertStatus.ESCALATED) {
+      res.status(409).json({ success: false, error: 'Alert has already been escalated to an incident' });
+      return;
+    }
+    if (existing.status === AlertStatus.RESOLVED) {
+      res.status(409).json({ success: false, error: 'Cannot escalate a resolved alert' });
+      return;
+    }
 
     // Auto-create an Incident from this alert!
     const incCount = db.incidents.countDocuments();
@@ -228,6 +237,10 @@ export class AlertsController {
     const existing = db.alerts.findById(String(req.params.id));
     if (!existing) {
       res.status(404).json({ success: false, error: 'Alert not found' });
+      return;
+    }
+    if (existing.status === AlertStatus.RESOLVED) {
+      res.status(409).json({ success: false, error: 'Alert is already resolved' });
       return;
     }
 
