@@ -10,7 +10,7 @@ import { AuthenticatedRequest } from '../middleware/auth';
 
 export class SearchController {
   public static async search(req: AuthenticatedRequest, res: Response): Promise<void> {
-    const q = (String(req.query.q || '')).trim().toLowerCase();
+    const q = (typeof req.query.q === 'string' ? req.query.q : '').trim().toLowerCase().slice(0, 128);
     if (!q || q.length < 2) {
       res.status(200).json({
         success: true,
@@ -26,9 +26,9 @@ export class SearchController {
     const incidents = db.incidents.all();
     for (const inc of incidents) {
       if (
-        inc.incidentNumber.toLowerCase().includes(q) ||
-        inc.title.toLowerCase().includes(q) ||
-        inc.category.toLowerCase().includes(q)
+        String(inc.incidentNumber || '').toLowerCase().includes(q) ||
+        String(inc.title || '').toLowerCase().includes(q) ||
+        String(inc.category || '').toLowerCase().includes(q)
       ) {
         results.push({
           id: inc.id,
@@ -47,9 +47,9 @@ export class SearchController {
     const threats = db.threats.all();
     for (const thr of threats) {
       if (
-        thr.threatCode.toLowerCase().includes(q) ||
-        thr.name.toLowerCase().includes(q) ||
-        thr.type.toLowerCase().includes(q)
+        String(thr.threatCode || '').toLowerCase().includes(q) ||
+        String(thr.name || '').toLowerCase().includes(q) ||
+        String(thr.type || '').toLowerCase().includes(q)
       ) {
         results.push({
           id: thr.id,
@@ -68,9 +68,9 @@ export class SearchController {
     const vulns = db.vulnerabilities.all();
     for (const v of vulns) {
       if (
-        v.cveId.toLowerCase().includes(q) ||
-        v.title.toLowerCase().includes(q) ||
-        v.affectedAssetName.toLowerCase().includes(q)
+        String(v.cveId || '').toLowerCase().includes(q) ||
+        String(v.title || '').toLowerCase().includes(q) ||
+        String(v.affectedAssetName || '').toLowerCase().includes(q)
       ) {
         results.push({
           id: v.id,
@@ -89,9 +89,9 @@ export class SearchController {
     const assets = db.assets.all();
     for (const a of assets) {
       if (
-        a.assetTag.toLowerCase().includes(q) ||
-        a.name.toLowerCase().includes(q) ||
-        a.ipAddress.includes(q)
+        String(a.assetTag || '').toLowerCase().includes(q) ||
+        String(a.name || '').toLowerCase().includes(q) ||
+        String(a.ipAddress || '').includes(q)
       ) {
         results.push({
           id: a.id,
@@ -110,9 +110,9 @@ export class SearchController {
     const alerts = db.alerts.all();
     for (const alt of alerts) {
       if (
-        alt.alertNumber.toLowerCase().includes(q) ||
-        alt.title.toLowerCase().includes(q) ||
-        alt.source.toLowerCase().includes(q)
+        String(alt.alertNumber || '').toLowerCase().includes(q) ||
+        String(alt.title || '').toLowerCase().includes(q) ||
+        String(alt.source || '').toLowerCase().includes(q)
       ) {
         results.push({
           id: alt.id,
@@ -131,10 +131,10 @@ export class SearchController {
     const users = db.users.all();
     for (const u of users) {
       if (
-        u.email.toLowerCase().includes(q) ||
-        u.firstName.toLowerCase().includes(q) ||
-        u.lastName.toLowerCase().includes(q) ||
-        u.role.toLowerCase().includes(q)
+        String(u.email || '').toLowerCase().includes(q) ||
+        String(u.firstName || '').toLowerCase().includes(q) ||
+        String(u.lastName || '').toLowerCase().includes(q) ||
+        String(u.role || '').toLowerCase().includes(q)
       ) {
         results.push({
           id: u.id,
