@@ -9,6 +9,7 @@ import { updateControlSchema, queryParamsSchema } from '@secureguard/validation'
 import { AuditService } from '@secureguard/audit-service';
 import { IComplianceControl, IComplianceEvidence } from '@secureguard/types';
 import { generateUUID, paginateArray } from '@secureguard/utilities';
+import path from 'path';
 import { AuthenticatedRequest } from '../middleware/auth';
 
 export class ComplianceController {
@@ -32,11 +33,12 @@ export class ComplianceController {
       );
     }
 
-    const sortField = params.sortBy || 'complianceScore';
+    const ALLOWED_SORT_FIELDS = ['complianceScore', 'controlId', 'name', 'standard', 'domain', 'status', 'lastAssessedDate'];
+    const sortField = ALLOWED_SORT_FIELDS.includes(String(params.sortBy || '')) ? String(params.sortBy) : 'complianceScore';
     const isAsc = params.sortOrder === 'asc';
     items.sort((a, b) => {
-      const valA = (a as any)[sortField] || '';
-      const valB = (b as any)[sortField] || '';
+      const valA = (a as Record<string, unknown>)[sortField] ?? '';
+      const valB = (b as Record<string, unknown>)[sortField] ?? '';
       if (valA < valB) return isAsc ? -1 : 1;
       if (valA > valB) return isAsc ? 1 : -1;
       return 0;
@@ -88,18 +90,23 @@ export class ComplianceController {
       return;
     }
 
+    const rawTitle = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
+    const rawFileName = typeof req.body?.fileName === 'string' ? req.body.fileName.trim() : '';
+    const safeFileName = path.basename(rawFileName || 'evidence_artifact.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
+
     const newEvidence: IComplianceEvidence = {
       id: generateUUID(),
-      title: req.body.title || 'Audit Evidence Document',
-      fileName: req.body.fileName || 'evidence_artifact.pdf',
+      title: rawTitle || 'Audit Evidence Document',
+      fileName: safeFileName || 'evidence_artifact.pdf',
       uploadedBy: req.user!.email,
       uploadedAt: new Date().toISOString(),
       status: 'VALID',
       validUntil: new Date(Date.now() + 180 * 86400 * 1000).toISOString()
     };
 
+    const currentEvidence = Array.isArray(existing.evidenceItems) ? existing.evidenceItems : [];
     const updated = db.complianceControls.findByIdAndUpdate(String(req.params.id), {
-      evidenceItems: [...existing.evidenceItems, newEvidence]
+      evidenceItems: [...currentEvidence, newEvidence]
     });
 
     res.status(201).json({ success: true, data: updated, message: 'Evidence attached successfully' });
