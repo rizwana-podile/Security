@@ -42,12 +42,13 @@ export class IncidentsController {
       );
     }
 
-    // Sort
-    const sortField = params.sortBy || 'detectionTime';
+    // Sort using explicit allowlist
+    const ALLOWED_SORT_FIELDS = ['detectionTime', 'incidentNumber', 'title', 'severity', 'priority', 'status', 'category', 'createdAt'];
+    const sortField = ALLOWED_SORT_FIELDS.includes(String(params.sortBy || '')) ? String(params.sortBy) : 'detectionTime';
     const isAsc = params.sortOrder === 'asc';
     items.sort((a, b) => {
-      const valA = (a as any)[sortField] || '';
-      const valB = (b as any)[sortField] || '';
+      const valA = (a as Record<string, unknown>)[sortField] ?? '';
+      const valB = (b as Record<string, unknown>)[sortField] ?? '';
       if (valA < valB) return isAsc ? -1 : 1;
       if (valA > valB) return isAsc ? 1 : -1;
       return 0;
@@ -179,7 +180,7 @@ export class IncidentsController {
       return;
     }
 
-    const updatedTimeline = [...existing.timeline];
+    const updatedTimeline = Array.isArray(existing.timeline) ? [...existing.timeline] : [];
     if (parsed.status && parsed.status !== existing.status) {
       updatedTimeline.push({
         id: generateUUID(),
@@ -258,8 +259,9 @@ export class IncidentsController {
       updatedAt: new Date().toISOString()
     };
 
+    const currentComments = Array.isArray(existing.comments) ? existing.comments : [];
     const updated = db.incidents.findByIdAndUpdate(String(req.params.id), {
-      comments: [...existing.comments, newComment]
+      comments: [...currentComments, newComment]
     });
 
     res.status(201).json({ success: true, data: updated, message: 'Comment added' });
