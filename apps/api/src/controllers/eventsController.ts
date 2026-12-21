@@ -7,7 +7,7 @@ import crypto from 'crypto';
 import { Response } from 'express';
 import { db } from '@secureguard/database';
 import { queryParamsSchema } from '@secureguard/validation';
-import { ISecurityEvent } from '@secureguard/types';
+import { AlertSeverity, ISecurityEvent } from '@secureguard/types';
 import { generateUUID, paginateArray } from '@secureguard/utilities';
 import { socketServer } from '../sockets';
 import { AuthenticatedRequest } from '../middleware/auth';
@@ -58,28 +58,39 @@ export class EventsController {
 
   public static async ingestEvent(req: AuthenticatedRequest, res: Response): Promise<void> {
     const body = (req.body && typeof req.body === 'object') ? req.body : {};
-    const ALLOWED_SEVERITIES = ['Critical', 'High', 'Medium', 'Low', 'Info'];
-    const ALLOWED_PROTOCOLS = ['TCP', 'UDP', 'ICMP', 'HTTP', 'HTTPS', 'DNS', 'TLS'];
-    const ALLOWED_ACTIONS = ['ALLOWED', 'BLOCKED', 'ALERTED', 'QUARANTINED', 'DROPPED'];
+    const ALLOWED_SEVERITIES: readonly AlertSeverity[] = [
+      AlertSeverity.CRITICAL,
+      AlertSeverity.HIGH,
+      AlertSeverity.MEDIUM,
+      AlertSeverity.LOW,
+      AlertSeverity.INFORMATIONAL
+    ];
+    const ALLOWED_PROTOCOLS = ['TCP', 'UDP', 'ICMP', 'HTTP', 'HTTPS', 'SSH', 'DNS', 'OTHER'] as const;
+    const ALLOWED_ACTIONS = ['BLOCKED', 'ALLOWED', 'ALERTED', 'DROPPED'] as const;
+    type EventProtocol = (typeof ALLOWED_PROTOCOLS)[number];
+    type EventAction = (typeof ALLOWED_ACTIONS)[number];
 
-    const severity = body.severity !== undefined ? String(body.severity) : 'Medium';
-    const protocol = body.protocol !== undefined ? String(body.protocol).toUpperCase() : 'TCP';
-    const actionTaken = body.actionTaken !== undefined ? String(body.actionTaken).toUpperCase() : 'ALLOWED';
+    const rawSeverity = body.severity !== undefined ? String(body.severity) : AlertSeverity.MEDIUM;
+    const rawProtocol = body.protocol !== undefined ? String(body.protocol).toUpperCase() : 'TCP';
+    const rawAction = body.actionTaken !== undefined ? String(body.actionTaken).toUpperCase() : 'ALLOWED';
     const sourcePort = body.sourcePort !== undefined ? Number(body.sourcePort) : 443;
     const destinationPort = body.destinationPort !== undefined ? Number(body.destinationPort) : 443;
 
-    if (!ALLOWED_SEVERITIES.includes(severity)) {
+    if (!ALLOWED_SEVERITIES.includes(rawSeverity as AlertSeverity)) {
       res.status(400).json({ success: false, error: 'Invalid event severity' });
       return;
     }
-    if (!ALLOWED_PROTOCOLS.includes(protocol)) {
+    if (!(ALLOWED_PROTOCOLS as readonly string[]).includes(rawProtocol)) {
       res.status(400).json({ success: false, error: 'Invalid event protocol' });
       return;
     }
-    if (!ALLOWED_ACTIONS.includes(actionTaken)) {
+    if (!(ALLOWED_ACTIONS as readonly string[]).includes(rawAction)) {
       res.status(400).json({ success: false, error: 'Invalid actionTaken value' });
       return;
     }
+    const severity = rawSeverity as AlertSeverity;
+    const protocol = rawProtocol as EventProtocol;
+    const actionTaken = rawAction as EventAction;
     if (!Number.isInteger(sourcePort) || sourcePort < 0 || sourcePort > 65535 ||
         !Number.isInteger(destinationPort) || destinationPort < 0 || destinationPort > 65535) {
       res.status(400).json({ success: false, error: 'Ports must be integers between 0 and 65535' });
