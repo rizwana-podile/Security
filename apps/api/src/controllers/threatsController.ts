@@ -33,11 +33,12 @@ export class ThreatsController {
       );
     }
 
-    const sortField = params.sortBy || 'threatScore';
+    const ALLOWED_SORT_FIELDS = ['threatScore', 'confidenceScore', 'threatCode', 'name', 'type', 'severity', 'status', 'lastObservedAt'];
+    const sortField = ALLOWED_SORT_FIELDS.includes(String(params.sortBy || '')) ? String(params.sortBy) : 'threatScore';
     const isAsc = params.sortOrder === 'asc';
     items.sort((a, b) => {
-      const valA = (a as any)[sortField] || '';
-      const valB = (b as any)[sortField] || '';
+      const valA = (a as Record<string, unknown>)[sortField] ?? '';
+      const valB = (b as Record<string, unknown>)[sortField] ?? '';
       if (valA < valB) return isAsc ? -1 : 1;
       if (valA > valB) return isAsc ? 1 : -1;
       return 0;
@@ -68,8 +69,8 @@ export class ThreatsController {
       type: parsed.type,
       severity: parsed.severity,
       status: parsed.status || ThreatStatus.ACTIVE,
-      threatScore: parsed.threatScore || 50,
-      confidenceScore: parsed.confidenceScore || 80,
+      threatScore: parsed.threatScore ?? 50,
+      confidenceScore: parsed.confidenceScore ?? 80,
       originCountry: parsed.originCountry,
       threatActor: parsed.threatActor,
       description: parsed.description,
