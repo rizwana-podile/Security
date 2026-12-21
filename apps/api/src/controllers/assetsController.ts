@@ -33,11 +33,12 @@ export class AssetsController {
       );
     }
 
-    const sortField = params.sortBy || 'securityScore';
+    const ALLOWED_SORT_FIELDS = ['securityScore', 'name', 'assetTag', 'type', 'criticality', 'status', 'openVulnerabilitiesCount', 'createdAt'];
+    const sortField = ALLOWED_SORT_FIELDS.includes(String(params.sortBy || '')) ? String(params.sortBy) : 'securityScore';
     const isAsc = params.sortOrder === 'asc';
     items.sort((a, b) => {
-      const valA = (a as any)[sortField] || '';
-      const valB = (b as any)[sortField] || '';
+      const valA = (a as Record<string, unknown>)[sortField] ?? '';
+      const valB = (b as Record<string, unknown>)[sortField] ?? '';
       if (valA < valB) return isAsc ? -1 : 1;
       if (valA > valB) return isAsc ? 1 : -1;
       return 0;
@@ -76,7 +77,7 @@ export class AssetsController {
       ownerName: parsed.ownerName,
       criticality: parsed.criticality,
       status: parsed.status || AssetStatus.ONLINE,
-      securityScore: parsed.securityScore || 85,
+      securityScore: parsed.securityScore ?? 85,
       openVulnerabilitiesCount: 0,
       activeIncidentsCount: 0,
       installedSoftware: ['CrowdStrike Falcon', 'Splunk Forwarder'],
