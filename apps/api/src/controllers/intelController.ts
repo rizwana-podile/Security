@@ -21,7 +21,14 @@ export class IntelController {
     const { type, threatType, minScore } = req.query;
     if (type && type !== 'ALL') items = items.filter(i => i.type === type);
     if (threatType && threatType !== 'ALL') items = items.filter(i => i.threatType === threatType);
-    if (minScore) items = items.filter(i => i.threatScore >= parseInt(String(minScore), 10));
+    if (minScore !== undefined && String(minScore).trim() !== '') {
+      const parsedMin = Number(minScore);
+      if (!Number.isFinite(parsedMin) || parsedMin < 0 || parsedMin > 100) {
+        res.status(400).json({ success: false, error: 'minScore must be a number between 0 and 100' });
+        return;
+      }
+      items = items.filter(i => i.threatScore >= parsedMin);
+    }
 
     if (params.search) {
       const q = params.search.toLowerCase();
@@ -34,11 +41,12 @@ export class IntelController {
       );
     }
 
-    const sortField = params.sortBy || 'threatScore';
+    const ALLOWED_SORT_FIELDS = ['threatScore', 'confidenceScore', 'iocCode', 'value', 'type', 'threatType', 'lastSeen', 'firstSeen'];
+    const sortField = ALLOWED_SORT_FIELDS.includes(String(params.sortBy || '')) ? String(params.sortBy) : 'threatScore';
     const isAsc = params.sortOrder === 'asc';
     items.sort((a, b) => {
-      const valA = (a as any)[sortField] || '';
-      const valB = (b as any)[sortField] || '';
+      const valA = (a as Record<string, unknown>)[sortField] ?? '';
+      const valB = (b as Record<string, unknown>)[sortField] ?? '';
       if (valA < valB) return isAsc ? -1 : 1;
       if (valA > valB) return isAsc ? 1 : -1;
       return 0;
@@ -68,8 +76,8 @@ export class IntelController {
       value: parsed.value,
       type: parsed.type,
       threatType: parsed.threatType,
-      threatScore: parsed.threatScore || 60,
-      confidenceScore: parsed.confidenceScore || 80,
+      threatScore: parsed.threatScore ?? 60,
+      confidenceScore: parsed.confidenceScore ?? 80,
       threatActor: parsed.threatActor,
       malwareFamily: parsed.malwareFamily,
       source: parsed.source || 'Internal SOC Hunting',
