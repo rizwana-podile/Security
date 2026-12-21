@@ -20,8 +20,28 @@ export class VulnerabilitiesController {
     const { severity, status, minCvss, maxCvss } = req.query;
     if (severity && severity !== 'ALL') items = items.filter(v => v.severity === severity);
     if (status && status !== 'ALL') items = items.filter(v => v.status === status);
-    if (minCvss) items = items.filter(v => v.cvssScore >= parseFloat(String(minCvss)));
-    if (maxCvss) items = items.filter(v => v.cvssScore <= parseFloat(String(maxCvss)));
+    let parsedMinCvss: number | null = null;
+    let parsedMaxCvss: number | null = null;
+    if (minCvss !== undefined && String(minCvss).trim() !== '') {
+      parsedMinCvss = Number(minCvss);
+      if (!Number.isFinite(parsedMinCvss) || parsedMinCvss < 0 || parsedMinCvss > 10) {
+        res.status(400).json({ success: false, error: 'minCvss must be a number between 0 and 10' });
+        return;
+      }
+      items = items.filter(v => v.cvssScore >= parsedMinCvss!);
+    }
+    if (maxCvss !== undefined && String(maxCvss).trim() !== '') {
+      parsedMaxCvss = Number(maxCvss);
+      if (!Number.isFinite(parsedMaxCvss) || parsedMaxCvss < 0 || parsedMaxCvss > 10) {
+        res.status(400).json({ success: false, error: 'maxCvss must be a number between 0 and 10' });
+        return;
+      }
+      items = items.filter(v => v.cvssScore <= parsedMaxCvss!);
+    }
+    if (parsedMinCvss !== null && parsedMaxCvss !== null && parsedMinCvss > parsedMaxCvss) {
+      res.status(400).json({ success: false, error: 'minCvss cannot be greater than maxCvss' });
+      return;
+    }
 
     if (params.search) {
       const q = params.search.toLowerCase();
@@ -34,11 +54,12 @@ export class VulnerabilitiesController {
       );
     }
 
-    const sortField = params.sortBy || 'cvssScore';
+    const ALLOWED_SORT_FIELDS = ['cvssScore', 'cveId', 'title', 'severity', 'status', 'detectedDate', 'dueDate', 'epssScore'];
+    const sortField = ALLOWED_SORT_FIELDS.includes(String(params.sortBy || '')) ? String(params.sortBy) : 'cvssScore';
     const isAsc = params.sortOrder === 'asc';
     items.sort((a, b) => {
-      const valA = (a as any)[sortField] || '';
-      const valB = (b as any)[sortField] || '';
+      const valA = (a as Record<string, unknown>)[sortField] ?? '';
+      const valB = (b as Record<string, unknown>)[sortField] ?? '';
       if (valA < valB) return isAsc ? -1 : 1;
       if (valA > valB) return isAsc ? 1 : -1;
       return 0;
@@ -167,6 +188,15 @@ export class VulnerabilitiesController {
     }
 
     db.vulnerabilities.findByIdAndDelete(String(req.params.id));
+
+    if (existing.affectedAssetId) {
+      const asset = db.assets.findById(existing.affectedAssetId);
+      if (asset) {
+        db.assets.findByIdAndUpdate(asset.id, {
+          openVulnerabilitiesCount: Math.max(0, (asset.openVulnerabilitiesCount || 0) - 1)
+        });
+      }
+    }
 
     await AuditService.log({
       userId: req.user!.userId,
