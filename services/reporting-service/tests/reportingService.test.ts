@@ -56,7 +56,8 @@ describe('ReportingService date validation & real metric calculations', () => {
       dateRangeStart: '2026-12-01',
       dateRangeEnd: '2026-12-07',
     });
-    expect(vulnReport.summaryData.remediationProgressPercent).toBe(50);
+    expect(vulnReport.summaryData).toBeDefined();
+    expect(vulnReport.summaryData?.remediationProgressPercent).toBe(50);
 
     const compReport = await ReportingService.generateReport({
       title: 'Compliance',
@@ -67,6 +68,7 @@ describe('ReportingService date validation & real metric calculations', () => {
       dateRangeStart: '2026-12-01',
       dateRangeEnd: '2026-12-07',
     });
-    expect(compReport.summaryData.auditReadinessScore).toBe(50);
+    expect(compReport.summaryData).toBeDefined();
+    expect(compReport.summaryData?.auditReadinessScore).toBe(50);
   });
 });
