@@ -44,14 +44,16 @@ export function errorHandler(
   }
 
   // 3. Handle standard HTTP Errors and mask 500s in production
-  const statusCode = typeof err.statusCode === 'number' ? err.statusCode : 500;
+  const safeErr = err && typeof err === 'object' ? err : { message: String(err || 'Internal Server Error') };
+  const rawCode = Number(safeErr.statusCode ?? safeErr.status);
+  const statusCode = Number.isInteger(rawCode) && rawCode >= 400 && rawCode <= 599 ? rawCode : 500;
   const message = statusCode >= 500 && process.env.NODE_ENV === 'production'
     ? 'Internal Server Error'
-    : (err.message || 'Internal Server Error');
+    : (safeErr.message || 'Internal Server Error');
 
-  logger.error(`Unhandled Exception on [${req.method} ${req.url}]: ${message}`, err, {
+  logger.error(`Unhandled Exception on [${req.method} ${req.url}]: ${message}`, safeErr, {
     ip: req.ip,
-    userAgent: req.headers['user-agent']
+    userAgent: req.headers ? req.headers['user-agent'] : undefined
   });
 
   res.status(statusCode).json({
