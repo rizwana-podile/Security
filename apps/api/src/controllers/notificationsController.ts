@@ -34,7 +34,12 @@ export class NotificationsController {
   }
 
   public static async markAsRead(req: AuthenticatedRequest, res: Response): Promise<void> {
-    const updated = notificationService.markAsRead(String(req.params.id), req.user!.userId);
+    const id = String(req.params.id || '').trim();
+    if (!id || id.length > 128) {
+      res.status(400).json({ success: false, error: 'Invalid notification identifier' });
+      return;
+    }
+    const updated = notificationService.markAsRead(id, req.user!.userId);
     if (!updated) {
       res.status(404).json({ success: false, error: 'Notification not found' });
       return;
@@ -48,7 +53,12 @@ export class NotificationsController {
   }
 
   public static async deleteNotification(req: AuthenticatedRequest, res: Response): Promise<void> {
-    const success = notificationService.deleteNotification(String(req.params.id), req.user!.userId);
+    const id = String(req.params.id || '').trim();
+    if (!id || id.length > 128) {
+      res.status(400).json({ success: false, error: 'Invalid notification identifier' });
+      return;
+    }
+    const success = notificationService.deleteNotification(id, req.user!.userId);
     if (!success) {
       res.status(404).json({ success: false, error: 'Notification not found' });
       return;
@@ -56,4 +66,3 @@ export class NotificationsController {
     res.status(200).json({ success: true, message: 'Notification deleted' });
   }
 }
-
