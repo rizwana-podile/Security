@@ -130,7 +130,17 @@ export class PoliciesController {
     }
 
     db.policies.findByIdAndDelete(String(req.params.id));
+
+    await AuditService.log({
+      userId: req.user!.userId,
+      userName: req.user!.email,
+      userRole: req.user!.role,
+      action: 'POLICY_DELETE',
+      module: 'POLICIES',
+      targetId: existing.id,
+      description: `Deleted Policy [${existing.policyCode}]: ${existing.title}`
+    });
+
     res.status(200).json({ success: true, message: 'Policy deleted successfully' });
   }
 }
-
