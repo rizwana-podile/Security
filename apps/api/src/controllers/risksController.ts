@@ -24,15 +24,16 @@ export class RisksController {
     if (params.search) {
       const q = params.search.toLowerCase();
       items = items.filter(r =>
-        r.riskCode.toLowerCase().includes(q) ||
-        r.title.toLowerCase().includes(q) ||
-        r.category.toLowerCase().includes(q) ||
-        r.description.toLowerCase().includes(q) ||
-        r.riskOwnerName.toLowerCase().includes(q)
+        (r.riskCode || '').toLowerCase().includes(q) ||
+        (r.title || '').toLowerCase().includes(q) ||
+        (r.category || '').toLowerCase().includes(q) ||
+        (r.description || '').toLowerCase().includes(q) ||
+        (r.riskOwnerName || '').toLowerCase().includes(q)
       );
     }
 
-    const sortField = params.sortBy || 'residualRiskScore';
+    const ALLOWED_SORT_FIELDS = new Set(['riskCode', 'title', 'category', 'riskLevel', 'status', 'likelihood', 'impact', 'inherentRiskScore', 'residualRiskScore', 'targetDate', 'createdAt', 'updatedAt']);
+    const sortField = params.sortBy && ALLOWED_SORT_FIELDS.has(params.sortBy) ? params.sortBy : 'residualRiskScore';
     const isAsc = params.sortOrder === 'asc';
     items.sort((a, b) => {
       const valA = (a as any)[sortField] || 0;
@@ -145,4 +146,3 @@ export class RisksController {
     res.status(200).json({ success: true, message: 'Risk deleted successfully' });
   }
 }
-
