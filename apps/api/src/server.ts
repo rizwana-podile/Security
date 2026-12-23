@@ -26,6 +26,10 @@ async function bootstrap() {
   app.use(helmet({
     contentSecurityPolicy: false // Allows client dashboard asset embedding
   }));
+  app.use((_req, res, next) => {
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    next();
+  });
 
   app.use(cors({
     origin: SYSTEM_CONFIG.CORS_ORIGINS,
@@ -34,8 +38,8 @@ async function bootstrap() {
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
   }));
 
-  app.use(express.json({ limit: '2mb' }));
-  app.use(express.urlencoded({ extended: true, limit: '2mb' }));
+  app.use(express.json({ limit: '1mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
   // 2. Global Rate Limiter
   const limiter = rateLimit({
