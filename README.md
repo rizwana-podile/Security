@@ -37,3 +37,15 @@ npm run build
 npm run typecheck
 npx vitest run
 ```
+
+## Local Verification Commands
+
+```bash
+# Backend build, typecheck, and Vitest suite
+npm run build
+npm run typecheck
+npx vitest run
+
+# Frontend typecheck
+npm --prefix frontend run typecheck
+```
