@@ -348,11 +348,13 @@ function resolveServerSecret(envKey: 'JWT_SECRET' | 'JWT_REFRESH_SECRET', cacheK
     throw new Error(`${envKey} environment variable must be set in production.`);
   }
   if (cacheKind === 'access') {
-    if (!ephemeralAccessSecret) ephemeralAccessSecret = crypto.randomBytes(32).toString('hex');
-    return ephemeralAccessSecret;
+    const secret = ephemeralAccessSecret ?? crypto.randomBytes(32).toString('hex');
+    ephemeralAccessSecret = secret;
+    return secret;
   }
-  if (!ephemeralRefreshSecret) ephemeralRefreshSecret = crypto.randomBytes(32).toString('hex');
-  return ephemeralRefreshSecret;
+  const secret = ephemeralRefreshSecret ?? crypto.randomBytes(32).toString('hex');
+  ephemeralRefreshSecret = secret;
+  return secret;
 }
 
 // ----------------------------------------------------------------------------
