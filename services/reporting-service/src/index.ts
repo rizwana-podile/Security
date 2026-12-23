@@ -29,6 +29,15 @@ export interface GenerateReportParams {
 
 export class ReportingService {
   public static async generateReport(params: GenerateReportParams): Promise<IReport> {
+    if (!params || typeof params.title !== 'string' || !params.title.trim()) {
+      throw new Error('Report title is required');
+    }
+    const startMs = new Date(params.dateRangeStart).getTime();
+    const endMs = new Date(params.dateRangeEnd).getTime();
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || startMs > endMs) {
+      throw new Error('Invalid date range: dateRangeStart must be before or equal to dateRangeEnd');
+    }
+
     logger.info(`Generating ${params.type} report for user ${params.generatedByName}...`);
 
     let summaryData: Record<string, any> = {};
@@ -71,32 +80,35 @@ export class ReportingService {
       }
       case ReportType.VULNERABILITY_ASSESSMENT: {
         const vulns = db.vulnerabilities.all();
+        const patchedCount = vulns.filter(v => v.status === 'Patched').length;
         summaryData = {
           totalVulnerabilities: vulns.length,
           criticalCvss: vulns.filter(v => v.cvssScore >= 9.0).length,
           highCvss: vulns.filter(v => v.cvssScore >= 7.0 && v.cvssScore < 9.0).length,
-          patchedCount: vulns.filter(v => v.status === 'Patched').length,
-          remediationProgressPercent: 78
+          patchedCount,
+          remediationProgressPercent: vulns.length > 0 ? Math.round((patchedCount / vulns.length) * 100) : 0
         };
         break;
       }
       case ReportType.COMPLIANCE_AUDIT_READINESS: {
         const controls = db.complianceControls.all();
+        const compliantControls = controls.filter(c => c.status === 'Compliant').length;
         summaryData = {
           totalControls: controls.length,
-          compliantControls: controls.filter(c => c.status === 'Compliant').length,
+          compliantControls,
           nonCompliant: controls.filter(c => c.status === 'Non-Compliant').length,
-          auditReadinessScore: 92.4
+          auditReadinessScore: controls.length > 0 ? Math.round((compliantControls / controls.length) * 1000) / 10 : 0
         };
         break;
       }
       case ReportType.RISK_REGISTER_OVERVIEW: {
         const risks = db.risks.all();
+        const mitigatedCount = risks.filter(r => r.status === 'Mitigated' || r.status === 'Closed').length;
         summaryData = {
           totalRisks: risks.length,
           criticalRisks: risks.filter(r => r.riskLevel === 'Critical').length,
           highRisks: risks.filter(r => r.riskLevel === 'High').length,
-          averageMitigationProgress: 64
+          averageMitigationProgress: risks.length > 0 ? Math.round((mitigatedCount / risks.length) * 100) : 0
         };
         break;
       }
