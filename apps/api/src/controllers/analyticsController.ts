@@ -8,44 +8,47 @@ import { AnalyticsService } from '@secureguard/analytics-service';
 import { AuthenticatedRequest } from '../middleware/auth';
 
 export class AnalyticsController {
+  private static sendSuccess(res: Response, data: unknown): void {
+    AnalyticsController.sendSuccess(res, data);
+  }
+
   public static async getExecutiveMetrics(req: AuthenticatedRequest, res: Response): Promise<void> {
     const data = AnalyticsService.getExecutiveDashboard();
-    res.status(200).json({ success: true, data, timestamp: new Date().toISOString() });
+    AnalyticsController.sendSuccess(res, data);
   }
 
   public static async getSOCMetrics(req: AuthenticatedRequest, res: Response): Promise<void> {
     const data = AnalyticsService.getSOCDashboard();
-    res.status(200).json({ success: true, data, timestamp: new Date().toISOString() });
+    AnalyticsController.sendSuccess(res, data);
   }
 
   public static async getIncidentMetrics(req: AuthenticatedRequest, res: Response): Promise<void> {
     const data = AnalyticsService.getIncidentDashboard();
-    res.status(200).json({ success: true, data, timestamp: new Date().toISOString() });
+    AnalyticsController.sendSuccess(res, data);
   }
 
   public static async getVulnerabilityMetrics(req: AuthenticatedRequest, res: Response): Promise<void> {
     const data = AnalyticsService.getVulnerabilityDashboard();
-    res.status(200).json({ success: true, data, timestamp: new Date().toISOString() });
+    AnalyticsController.sendSuccess(res, data);
   }
 
   public static async getThreatIntelMetrics(req: AuthenticatedRequest, res: Response): Promise<void> {
     const data = AnalyticsService.getThreatIntelDashboard();
-    res.status(200).json({ success: true, data, timestamp: new Date().toISOString() });
+    AnalyticsController.sendSuccess(res, data);
   }
 
   public static async getComplianceMetrics(req: AuthenticatedRequest, res: Response): Promise<void> {
     const data = AnalyticsService.getComplianceDashboard();
-    res.status(200).json({ success: true, data, timestamp: new Date().toISOString() });
+    AnalyticsController.sendSuccess(res, data);
   }
 
   public static async getRiskMetrics(req: AuthenticatedRequest, res: Response): Promise<void> {
     const data = AnalyticsService.getRiskDashboard();
-    res.status(200).json({ success: true, data, timestamp: new Date().toISOString() });
+    AnalyticsController.sendSuccess(res, data);
   }
 
   public static async getAssetMetrics(req: AuthenticatedRequest, res: Response): Promise<void> {
     const data = AnalyticsService.getAssetDashboard();
-    res.status(200).json({ success: true, data, timestamp: new Date().toISOString() });
+    AnalyticsController.sendSuccess(res, data);
   }
 }
-
