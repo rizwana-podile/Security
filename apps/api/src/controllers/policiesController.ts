@@ -23,15 +23,16 @@ export class PoliciesController {
     if (params.search) {
       const q = params.search.toLowerCase();
       items = items.filter(p =>
-        p.policyCode.toLowerCase().includes(q) ||
-        p.title.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q) ||
-        p.content.toLowerCase().includes(q) ||
-        p.ownerName.toLowerCase().includes(q)
+        (p.policyCode || '').toLowerCase().includes(q) ||
+        (p.title || '').toLowerCase().includes(q) ||
+        (p.category || '').toLowerCase().includes(q) ||
+        (p.content || '').toLowerCase().includes(q) ||
+        (p.ownerName || '').toLowerCase().includes(q)
       );
     }
 
-    const sortField = params.sortBy || 'effectiveDate';
+    const ALLOWED_SORT_FIELDS = new Set(['policyCode', 'title', 'category', 'version', 'status', 'effectiveDate', 'reviewDate', 'createdAt', 'updatedAt']);
+    const sortField = params.sortBy && ALLOWED_SORT_FIELDS.has(params.sortBy) ? params.sortBy : 'effectiveDate';
     const isAsc = params.sortOrder === 'asc';
     items.sort((a, b) => {
       const valA = (a as any)[sortField] || '';
@@ -57,7 +58,8 @@ export class PoliciesController {
   public static async createPolicy(req: AuthenticatedRequest, res: Response): Promise<void> {
     const parsed = createPolicySchema.parse(req.body);
     const count = db.policies.countDocuments();
-    const policyCode = `POL-${parsed.category.substring(0, 3).toUpperCase()}-${(count + 1).toString().padStart(3, '0')}`;
+    const safeCat = String(parsed.category || 'GEN').replace(/[^a-zA-Z0-9]/g, '').substring(0, 3).toUpperCase() || 'GEN';
+    const policyCode = `POL-${safeCat}-${(count + 1).toString().padStart(3, '0')}`;
 
     const newPolicy: ISecurityPolicy = {
       id: generateUUID(),
@@ -133,4 +135,3 @@ export class PoliciesController {
     res.status(200).json({ success: true, message: 'Policy deleted successfully' });
   }
 }
-
